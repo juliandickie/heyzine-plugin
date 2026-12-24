@@ -29,6 +29,22 @@ test('parseToml handles quoted, bare, comments, duplicates, and reports skipped 
   assert.deepEqual(skipped.map((s) => s.line), [4, 8]);
 });
 
+test('parseToml reads the [templates] table apart from the settings', () => {
+  const { values, templates, skipped } = parseToml([
+    'template_id = "default.pdf"', '[templates]', 'asde = "asde.pdf" # dark and gold', 'lead-magnet = "blue.pdf"', 'bad line',
+    '[other]', 'client_id = "cid"',
+  ].join('\n'));
+  assert.deepEqual(values, { template_id: 'default.pdf', client_id: 'cid' });
+  assert.deepEqual(templates, { asde: 'asde.pdf', 'lead-magnet': 'blue.pdf' });
+  assert.deepEqual(skipped.map((s) => s.line), [5]);
+});
+
+test('resolveSettings carries the templates map, empty when there is none', async () => {
+  const withMap = await resolveSettings({ env: {}, homedir: home, ...fileAt({ [CFG]: '[templates]\nasde = "asde.pdf"' }) });
+  assert.deepEqual(withMap.templates, { asde: 'asde.pdf' });
+  assert.deepEqual((await resolveSettings({ env: {}, homedir: home, ...fileAt({}) })).templates, {});
+});
+
 test('configPath honours XDG_CONFIG_HOME and falls back to ~/.config', () => {
   assert.equal(configPath({ env: {}, homedir: home }), CFG);
   assert.equal(configPath({ env: { XDG_CONFIG_HOME: '/x' }, homedir: home }), path.join('/x', 'heyzine-plugin', 'config.toml'));

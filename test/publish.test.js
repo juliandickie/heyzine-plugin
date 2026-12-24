@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { PURPOSE_DEFAULTS, sourceToUrl, checkSourceUrl, verifyLive, publishOne, preflightExisting, waitForRegister } from '../lib/publish.mjs';
+import { PURPOSE_DEFAULTS, sourceToUrl, checkSourceUrl, verifyLive, publishOne, preflightExisting, waitForRegister, templateFor } from '../lib/publish.mjs';
 
 const ID = 'abcdefabcdefabcdefabcdefabcdefabcdefabcd.pdf';
 
@@ -67,6 +67,28 @@ test('publishOne stages, converts with register fields, sets social, verifies an
   assert.match(r.oembed, /<iframe/);
   assert.equal(r.verify.length, 2);
   assert.ok(r.verify.every((v) => v.ok));
+});
+
+test('templateFor picks the typed template, then the course, then the purpose, then the default', () => {
+  const settings = { templateId: 'default.pdf', templates: { asde: 'asde.pdf', 'lead-magnet': 'blue.pdf', promo: 'promo.pdf', blank: '' } };
+  assert.equal(templateFor(settings, { template: 'typed.pdf', course: 'asde', purpose: 'lead-magnet' }), 'typed.pdf');
+  assert.equal(templateFor(settings, { template: 'Promo', course: 'asde' }), 'promo.pdf');
+  assert.equal(templateFor(settings, { course: 'ASDE', purpose: 'lead-magnet' }), 'asde.pdf');
+  assert.equal(templateFor(settings, { course: 'other-course', purpose: 'lead-magnet' }), 'blue.pdf');
+  assert.equal(templateFor(settings, { course: 'other-course', purpose: 'review' }), 'default.pdf');
+  assert.equal(templateFor(settings, { course: 'blank' }), 'default.pdf');
+  assert.equal(templateFor(settings, { course: 'constructor' }), 'default.pdf');
+  assert.equal(templateFor({ templateId: '' }, {}), undefined);
+});
+
+test('publishOne uses the course template and reports the one it applied', async () => {
+  const client = fakeClient();
+  const ctx = ctxOf(client);
+  ctx.settings.templates = { asde: 'asde.pdf' };
+  const r = await publishOne(ctx, { source: 'https://x/y.pdf', name: 'Doc', purpose: 'lead-magnet', course: 'asde', skipVerify: true });
+  const [, params] = client.calls.find((c) => c[0] === 'convertAsync');
+  assert.equal(params.template, 'asde.pdf');
+  assert.equal(r.template, 'asde.pdf');
 });
 
 test('publishOne replaces on the blocking endpoint and honours design overrides and skipVerify', async () => {

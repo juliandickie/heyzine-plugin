@@ -71,6 +71,9 @@ Private note cap - Heyzine stores at most 200 characters of `private_note`; 201 
 on `flipbook-design`, and the async convert silently drops the title, tags, note and template
 when the note is longer. The register trims itself to fit and the CLI refuses a longer note.
 
+`--template` takes a full flipbook id or a name from the `[templates]` table in the config
+file. `publish` and `batch` also look up the course and the purpose there.
+
 Design flags - `--title --subtitle --description --private-note --tags --template
 --download --full-screen --share --prev-next --show-info --background-color --logo
 --page-effect --rtl --url-path --url-domain`. Booleans take `true` or `false`. Page

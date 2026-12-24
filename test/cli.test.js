@@ -39,11 +39,12 @@ test('parseBool and designFields coerce tri-state flags', () => {
 
 test('whoami reports key source, counts and gates without printing the key', async () => {
   const client = { listFlipbooks: async () => [{ id: ID }], listBookshelves: async () => { const e = new Error('Bookshelf tools require a plan that includes bookshelves'); e.code = 'plan'; throw e; } };
-  const h = harness({ client, key: 'SECRETKEY' });
+  const h = harness({ client, key: 'SECRETKEY', settings: { templates: { asde: 'asde.pdf' } } });
   assert.equal(await main(['whoami', '--json'], h.deps), 0);
   const j = JSON.parse(h.text());
   assert.equal(j.key_source, 'file'); assert.equal(j.flipbooks, 1); assert.equal(j.bookshelves, null); assert.match(j.bookshelves_error, /plan/);
   assert.equal(j.public_host, 'docs.aflip.in'); assert.equal(j.client_id_configured, true);
+  assert.deepEqual(j.templates, { asde: 'asde.pdf' });
   assert.equal(h.text().includes('SECRETKEY'), false);
 });
 
@@ -94,6 +95,22 @@ test('convert --replace runs on the blocking endpoint and never polls', async ()
   assert.deepEqual(calls.map((c) => c[0]), ['convertSync']);
   assert.equal(calls[0][1].replace, true); assert.equal(calls[0][1].title, 'T');
   assert.match(h.errText(), /replace runs on the blocking endpoint/);
+});
+
+test('--template takes a name from the templates map on convert, design and link-url', async () => {
+  const sent = {};
+  const client = { convertAsync: async (p) => { sent.convert = p; return { id: ID, state: 'started' }; }, updateDesign: async (id, f) => { sent.design = f; return { success: true }; } };
+  const settings = { templateId: 'default.pdf', templates: { ASDE: 'asde.pdf' } };
+  const run = async (...argv) => { const h = harness({ client, settings }); assert.equal(await main(argv, h.deps), 0, h.errText()); return h.text(); };
+  await run('convert', 'https://x/y.pdf', '--template', 'asde');
+  assert.equal(sent.convert.template, 'asde.pdf');
+  await run('convert', 'https://x/y.pdf');
+  assert.equal(sent.convert.template, 'default.pdf');
+  await run('design', ID, '--template', 'asde');
+  assert.deepEqual(sent.design, { template: 'asde.pdf' });
+  await run('design', ID, '--download', 'true');
+  assert.deepEqual(sent.design, { download: true });
+  assert.match(await run('link-url', 'https://x/y.pdf', '--template', 'asde'), /tpl=asde\.pdf/);
 });
 
 test('design --idd-to rewrites the link facet and the register note', async () => {

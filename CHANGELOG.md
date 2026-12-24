@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+- New `[templates]` table in the config file. It maps a course, a purpose or any other name to
+  a flipbook id, so each can have its own design. `publish` and `batch` use the first match of
+  the typed `--template` (a name or an id), the course, the purpose, then `template_id`.
+  `convert`, `design` and `link-url` take a name in `--template` too. `whoami` lists the map
+  and the publish result gains `template`, the id applied. A config file without the table
+  works as before.
+
 ## 0.1.5 - 2026-09-30
 
 - `replace-pdf` tested live after Heyzine support enabled the endpoint on the reference

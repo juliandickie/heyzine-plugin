@@ -11,7 +11,7 @@ const fileAt = (contents, mode = 0o600) => ({
   readFile: async (p) => { if (p in contents) return contents[p]; const e = new Error('nope'); e.code = 'ENOENT'; throw e; },
   stat: async () => ({ mode }),
 });
-const CFG = '/home/tester/.config/heyzine-plugin/config.toml';
+const CFG = path.join('/home/tester', '.config', 'heyzine-plugin', 'config.toml');
 
 test('present treats empty and user_config placeholders as absent', () => {
   assert.equal(present(undefined), false);
@@ -54,9 +54,11 @@ test('readConfigFile returns exists=false on ENOENT and warns on loose permissio
   const missing = await readConfigFile({ env: {}, homedir: home, ...fileAt({}) });
   assert.deepEqual(missing, { path: CFG, values: {}, exists: false });
   const warnings = [];
-  const loose = await readConfigFile({ env: {}, homedir: home, ...fileAt({ [CFG]: 'api_key = "k"' }, 0o644), warn: (m) => warnings.push(m) });
+  const loose = await readConfigFile({ env: {}, homedir: home, ...fileAt({ [CFG]: 'api_key = "k"' }, 0o644), warn: (m) => warnings.push(m), platform: 'darwin' });
   assert.equal(loose.values.api_key, 'k');
   assert.match(warnings[0], /chmod 600/);
+  await readConfigFile({ env: {}, homedir: home, ...fileAt({ [CFG]: 'api_key = "k"' }, 0o666), warn: (m) => warnings.push(m), platform: 'win32' });
+  assert.equal(warnings.length, 1); // every file has that mode on Windows
 });
 
 test('resolveKey order - env wins, then file api_key, then op ref, else none', async () => {
@@ -100,8 +102,11 @@ test('a configured but broken op step fails loud instead of falling through', as
 });
 
 test('findOp searches PATH then the Homebrew and /usr/local locations', () => {
-  const exists = (p) => p === '/opt/homebrew/bin/op';
-  assert.equal(findOp({ env: { PATH: '/usr/bin:/bin' }, exists }), '/opt/homebrew/bin/op');
+  const at = (...parts) => { const op = path.join(...parts); return { op, exists: (p) => p === op }; };
+  const brew = at('/opt/homebrew/bin', 'op');
+  assert.equal(findOp({ env: { PATH: ['/usr/bin', '/bin'].join(path.delimiter) }, exists: brew.exists, platform: 'darwin' }), brew.op);
+  const windows = at('/tools', 'op.exe');
+  assert.equal(findOp({ env: { PATH: ['/other', '/tools'].join(path.delimiter) }, exists: windows.exists, platform: 'win32' }), windows.op);
   assert.equal(findOp({ env: { PATH: '' }, exists: () => false }), null);
 });
 
@@ -123,7 +128,7 @@ test('resolveSettings prefers env, then plugin option env, then file, and blanks
 test('dataDir prefers HEYZINE_PLUGIN_DATA, then CLAUDE_PLUGIN_DATA, then the default', () => {
   assert.equal(dataDir({ env: { HEYZINE_PLUGIN_DATA: '/d1', CLAUDE_PLUGIN_DATA: '/d2' } }), '/d1');
   assert.equal(dataDir({ env: { CLAUDE_PLUGIN_DATA: '/d2' } }), '/d2');
-  assert.equal(dataDir({ env: {}, homedir: home }), '/home/tester/.claude/plugins/data/heyzine');
+  assert.equal(dataDir({ env: {}, homedir: home }), path.join('/home/tester', '.claude', 'plugins', 'data', 'heyzine'));
 });
 
 test('the op child process inherits no key and no pointer to one', async () => {

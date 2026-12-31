@@ -1,10 +1,13 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import path from 'node:path';
 import { HeyzineError } from '../lib/client.mjs';
 import { main, COMMANDS, designFields, parseBool, requireNumber } from '../lib/cli.mjs';
 
 const ID = 'a1b2c3d4e5f60718293a4b5c6d7e8f9012345678.pdf';
 const SHELF = 'a16ec9269b8d436092e69be09a107d1d264e9f18';
+
+const CACHE = path.join('/data', 'inventory.json');
 
 // A stdin double - an async iterable of chunks, the shape process.stdin has.
 const stdinOf = (...chunks) => (async function* stream() { for (const chunk of chunks) yield chunk; })();
@@ -205,15 +208,15 @@ test('inventory --refresh writes the cache and reconcile reads a names file', as
   const client = { listFlipbooks: async () => [{ id: ID, title: 'Medit i900 Intraoral Scanner Review', links: { base: 'https://heyzine.com/flip-book/a1b2c3d4e5.html' } }], flipbookDetails: async (id) => ({ id, title: 'Medit i900 Intraoral Scanner Review', tags: '', private: '', links: { base: 'https://heyzine.com/flip-book/a1b2c3d4e5.html', custom: 'https://heyzine.com/flip-book/a1b2c3d4e5.html' } }), listBookshelves: async () => [] };
   const h = harness({ client, files: { '/names.txt': 'Medit i900 Intraoral Scanner Review\nMissing One\n' } });
   assert.equal(await main(['inventory', '--refresh', '--json'], h.deps), 0);
-  assert.ok(h.written['/data/inventory.json']);
-  const h2 = harness({ client, files: { '/data/inventory.json': h.written['/data/inventory.json'], '/names.txt': 'Medit i900 Intraoral Scanner Review\nMissing One\n' } });
+  assert.ok(h.written[CACHE]);
+  const h2 = harness({ client, files: { [CACHE]: h.written[CACHE], '/names.txt': 'Medit i900 Intraoral Scanner Review\nMissing One\n' } });
   assert.equal(await main(['reconcile', '/names.txt', '--json'], h2.deps), 0);
   const rows = JSON.parse(h2.text());
   assert.equal(rows[0].status, 'exists'); assert.equal(rows[1].status, 'missing');
 });
 
 test('a corrupt inventory cache is a usage error that names the fix', async () => {
-  const h = harness({ client: { listFlipbooks: async () => [] }, files: { '/data/inventory.json': '{ not json' } });
+  const h = harness({ client: { listFlipbooks: async () => [] }, files: { [CACHE]: '{ not json' } });
   assert.equal(await main(['inventory'], h.deps), 2);
   assert.match(h.errText(), /usage: Inventory cache is unreadable .* run: heyzine inventory --refresh/);
 });
@@ -288,7 +291,7 @@ test('reconcile --csv renders the spreadsheet shape', async () => {
   const client = { listFlipbooks: async () => [{ id: ID, title: 'Medit i900 Intraoral Scanner Review', links: { base: 'https://heyzine.com/flip-book/a1b2c3d4e5.html' } }], flipbookDetails: async (id) => ({ id, title: 'Medit i900 Intraoral Scanner Review', tags: '', private: '', links: { base: 'https://heyzine.com/flip-book/a1b2c3d4e5.html', custom: 'https://heyzine.com/flip-book/a1b2c3d4e5.html' } }), listBookshelves: async () => [] };
   const seed = harness({ client });
   assert.equal(await main(['inventory', '--refresh'], seed.deps), 0);
-  const h = harness({ client, files: { '/data/inventory.json': seed.written['/data/inventory.json'], '/names.txt': 'Medit i900 Intraoral Scanner Review\nMissing One\n' } });
+  const h = harness({ client, files: { [CACHE]: seed.written[CACHE], '/names.txt': 'Medit i900 Intraoral Scanner Review\nMissing One\n' } });
   assert.equal(await main(['reconcile', '/names.txt', '--csv'], h.deps), 0);
   const lines = h.text().trim().split('\n');
   assert.equal(lines[0], 'name,status,id,short,title,url,idd_to,candidates');
@@ -392,7 +395,7 @@ test('the live id fallback pages through the whole account, not just the first p
 test('an inventory cache of the wrong shape is unreadable, not an empty account', async () => {
   // A file holding a literal null is indistinguishable from an absent one and refreshes instead.
   for (const body of ['{"count":0}', '[]', '{"items":{},"bookshelves":[]}', '{"items":[]}', '{"bookshelves":[]}']) {
-    const h = harness({ client: { listFlipbooks: async () => [] }, files: { '/data/inventory.json': body } });
+    const h = harness({ client: { listFlipbooks: async () => [] }, files: { [CACHE]: body } });
     assert.equal(await main(['inventory'], h.deps), 2, body);
     assert.match(h.errText(), /usage: Inventory cache is unreadable .* run: heyzine inventory --refresh/);
   }

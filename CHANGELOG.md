@@ -32,6 +32,8 @@
 - `reconcile` shows up to three near misses for a missing name.
 - A custom address is shown as it is, even when `public_host` is set. A plain word such as
   `annual-report` is no longer taken for a Drive id.
+- On Windows, the 1Password command is found (`op.exe`), and the warning about file permissions
+  no longer shows on every run. Windows has no such permissions.
 - A blocking convert stops trying again once its 15 minutes are used.
 - The MCP bridge removes the key file that a crashed bridge left behind, and passes on the
   signal that ended it. Two sessions no longer install into the same folder at once.

@@ -222,7 +222,7 @@ test('the bridge removes the key file of a bridge that crashed, and never one th
   assert.equal(stuck.code, 0);
   assert.match(stuck.said, /could not be removed: EPERM/);
   assert.equal(isAlive(process.pid), true);
-  assert.equal(isAlive(1), true); // not ours, so the answer is EPERM
+  if (process.platform !== 'win32') assert.equal(isAlive(1), true); // not ours, so the answer is EPERM
   assert.equal(isAlive(spawnSync(process.execPath, ['-e', '']).pid), false);
 });
 

@@ -53,7 +53,13 @@ configured method that fails is a loud error, never a silent fallthrough.
    url_domain = ""
    staging_folder_id = ""
    default_tags = "published-by:heyzine-plugin"
+
+   [templates]
+   scanning-course = "<full flipbook id>"
    ```
+
+   `[templates]` is optional (step 5). Keep it last, because every line under it is read
+   as a template and not as a setting.
 
 3. 1Password reference - `op_ref = "op://Vault/Item/field"` in the file (plus
    `op_account = "yourteam.1password.com"` when op is signed in to several accounts), or
@@ -70,7 +76,7 @@ plugin data dir and never puts it in a command line.
 
 Run `heyzine whoami --json`. It reports the key source, the flipbook count, whether
 bookshelf listing works (a plan probe), whether the client id is configured, the public
-host, the template, the staging folder and the data dir. It proves the key works and
+host, the template, the named templates, the staging folder and the data dir. It proves the key works and
 what the probes observed; it does not name the plan. A missing client id shows as
 `client_id_configured: false` and every convert will fail with exit 2 until it is added.
 
@@ -86,6 +92,11 @@ once by opening `https://<host>/<short>.html` for any existing flipbook from
 Pick the flipbook whose design new ones should copy (logo, page effect, background,
 controls). `heyzine list --json` shows ids; put the full id in `template_id`. The
 template copies design only, never access lists.
+
+For more than one look, add a `[templates]` table. Each line maps a course slug, a purpose
+(`lead-magnet`, `review` and so on) or any other name to a full flipbook id. A publish uses
+the first match of the typed `--template` (a name or an id), the course, the purpose, then
+`template_id`. So `--course scanning-course` picks that course's look without `--template`.
 
 ## 6. Drive staging folder
 

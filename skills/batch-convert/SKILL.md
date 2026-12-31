@@ -16,7 +16,8 @@ with the Scribe plugin's Drive tools into the staging folder, named after the
 resource, shared anyone-with-link, and their ids written into the column. From a
 Google Sheet, export the rows with the Scribe plugin's Sheets tools into the CSV.
 `download` and `replace` take true or false. Empty cells fall back to the purpose
-defaults and the configured template. A non-empty cell in a boolean column that is
+defaults and the configured template. The `template` cell takes an id or a name from
+`[templates]`, and an empty one uses the entry for the row's course, then its purpose. A non-empty cell in a boolean column that is
 neither (anything outside true, 1, yes, y, false, 0, no, n) fails that row with
 `validation: column <name> has an unrecognised boolean value "..."` rather than reading
 as false, so a typo shows up in the results CSV instead of quietly publishing the wrong

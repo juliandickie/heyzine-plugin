@@ -52,22 +52,23 @@ Override any default with a design flag (`--download false`).
 ## 4. Publish
 
 ```bash
-heyzine publish "<source>" --name "<Resource Name>" --purpose <purpose> [--course <slug>] [--idd-to <slug>] [--description "<one line>"] [--template <id>] [--embedded "academy:chapter:123; academy:lesson:124"] [--note "<free text>"] --json
+heyzine publish "<source>" --name "<Resource Name>" --purpose <purpose> [--course <slug>] [--idd-to <slug>] [--description "<one line>"] [--template <id or name>] [--embedded "academy:chapter:123; academy:lesson:124"] [--note "<free text>"] --json
 ```
 
-The command converts (polling every 5 s, up to 15 min), applies the configured
-template unless `--template` overrides it, writes the register tags and private note,
+The command converts (polling every 5 s, up to 15 min), applies the template (the first
+match of `--template` as an id or a name, the `[templates]` entry for the course, the one
+for the purpose, then `template_id`), writes the register tags and private note,
 sets the social card (title, description, Heyzine's cover as the thumbnail; run
 `heyzine social <id> --thumbnail <url>` afterwards for a designed card image), fetches
 details, and GETs both public URLs. `--note` keeps only free text - any `key = value`
 lines are dropped so they cannot overwrite the generated register. Facet-shaped values
 in `--tags` (`purpose:`, `course:`, `link:`, `source:`, `published-by:`) are stripped
 silently the same way - use `--purpose`, `--course` and `--idd-to` instead of
-hand-building tags. The JSON result has `id`, `short`, `url` (public host), `base`
+hand-building tags. The JSON result has `id`, `short`, `template` (the id applied), `url` (public host), `base`
 (heyzine.com), `pages`, `oembed`, `tags`, `private`, `polls`, `verify`.
 
 MCP alternative for a quick one-off - `heyzine_convert_pdf_async` with the same
-fields, then `heyzine_set_flipbook_social` and `heyzine_flipbook_details`. The register
+fields (it takes a template id only, because the names live in the CLI's config file), then `heyzine_set_flipbook_social` and `heyzine_flipbook_details`. The register
 fields (`tags`, `private_note`) must still be sent.
 
 ## 5. Revision of an existing flipbook

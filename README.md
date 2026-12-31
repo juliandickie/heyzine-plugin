@@ -68,7 +68,15 @@ url_domain = ""
 staging_folder_id = ""
 default_tags = "published-by:heyzine-plugin"
 title_suffixes = ""              # comma list of trailing brand suffixes reconcile ignores, for example "acme"
+
+[templates]                      # optional, keep it last in the file
+scanning-course = "<full flipbook id>"
+lead-magnet = "<full flipbook id>"
 ```
+
+`[templates]` gives a course, a purpose or any name of your own its own design. `publish` and
+`batch` use the first match of the typed `--template` (a name or an id), the course, the
+purpose, then `template_id`. The result's `template` field says which one was applied.
 
 Then verify.
 
@@ -78,7 +86,7 @@ heyzine whoami --json
 
 It reports the key source, the config path, the flipbook count, whether bookshelf
 listing works (a plan probe), whether the client id is configured, the public host, the
-template, the staging folder and the data dir. It proves the key works and what the
+template, the named templates, the staging folder and the data dir. It proves the key works and what the
 probes saw. It does not name the plan, and it never prints the key. A missing client id
 shows as `client_id_configured: false`, and every conversion will fail with exit code 2
 until it is added.
@@ -111,7 +119,7 @@ public URL, and are resolved through the inventory cache or a live list.
 | `list [--limit N] [--offset N]` | The account's flipbooks, newest first, paged |
 | `details <id\|short\|url>` | One flipbook with its tags, private note, links and oEmbed, plus the parsed register |
 | `convert <url> [--wait] [--replace] [design flags]` | Convert a document URL. `--wait` polls until processed |
-| `publish <source> --name <name> [--purpose P] [--course C] [--idd-to slug] [--template id] [--replace] [--note text] [--description text] [--embedded list] [--skip-verify] [design flags]` | The whole flow - preflight, convert, template, purpose defaults, social card, register, details, live GET of both URLs |
+| `publish <source> --name <name> [--purpose P] [--course C] [--idd-to slug] [--template id\|name] [--replace] [--note text] [--description text] [--embedded list] [--skip-verify] [design flags]` | The whole flow - preflight, convert, template, purpose defaults, social card, register, details, live GET of both URLs |
 | `design <id> [--idd-to slug] [design flags]` | Change only the design fields supplied. `--idd-to` records a short link, replacing the `link:` tag and setting `idd_to` in the note |
 | `social <id> [--title T] [--description D] [--thumbnail URL]` | The Open Graph card |
 | `replace-pdf <id> <url>` | Replace a flipbook's document from any URL served as `application/pdf`, keeping id, URLs, register and design. Refused unless Heyzine support has enabled the account |

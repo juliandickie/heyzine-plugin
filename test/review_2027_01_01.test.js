@@ -120,6 +120,41 @@ test('design says what it takes out of the register, and never loses the address
   assert.doesNotMatch(sent.private_note, /source_name/);
 });
 
+test('taking one entry out leaves everything else', async () => {
+  let sent;
+  const saved = { tags: 'purpose:review,course:pcp,idd,implants', private: 'source_name = Guide\nembedded = PCP\nfree words' };
+  const client = { flipbookDetails: async () => saved, updateDesign: async (id, fields) => { sent = fields; return {}; } };
+  const design = (...argv) => cli(['design', ID, ...argv], { client });
+  await design('--tags', 'course:', '--private-note', 'embedded =');
+  assert.deepEqual(sent.tags.split(',').sort(), ['idd', 'implants', 'purpose:review']);
+  assert.match(sent.private_note, /source_name = Guide\nfree words$/);
+  await design('--private-note', 'embedded = ASDE');
+  assert.doesNotMatch(sent.private_note, /free words/); // a new note replaces the words, as before
+  await design('--private-note', 'embedded =\nnew words');
+  assert.match(sent.private_note, /^source_name = Guide\nnew words$/);
+  await design('--tags', ','); // nothing but the register stays
+  assert.equal(sent.tags, 'purpose:review,course:pcp');
+  await design('--idd-to', 'new', '--tags', 'course:');
+  assert.deepEqual(sent.tags.split(',').sort(), ['idd', 'implants', 'link:new', 'purpose:review']);
+  await design('--idd-to', 'new', '--tags', 'extra,course:asde');
+  assert.deepEqual(sent.tags.split(',').sort(), ['course:asde', 'extra', 'idd', 'implants', 'link:new', 'purpose:review']);
+  Object.assign(saved, { tags: 'course:pcp', private: 'embedded = PCP' });
+  assert.match((await design('--tags', 'course:')).err, /may ignore an empty value/);
+  assert.match((await design('--private-note', 'embedded =')).err, /may ignore an empty value/);
+});
+
+test('an access entry without what its type needs is refused', async () => {
+  const sent = [];
+  const client = { accessAdd: async (b) => { sent.push(b); return {}; }, accessRemove: async (b) => { sent.push(b); return {}; } };
+  const add = (...argv) => cli(['access-add', ID, ...argv], { client });
+  for (const argv of [[], ['--access-type', 'gogle', '--user', 'a@b.c'], ['--access-type', 'pass_only'], ['--access-type', 'user_pass', '--user', 'a@b.c'], ['--access-type', 'user_pass', '--password', 'x'],
+    ['--access-type', 'google'], ['--access-type', 'google', '--user', 'a@b.c', '--type', 'bookshlf'], ['--access-type', 'constructor', '--user', 'a']]) assert.equal((await add(...argv)).code, 2, argv.join(' '));
+  assert.equal((await cli(['access-remove', ID, '--user', 'a', '--type', 'x'], { client })).code, 2);
+  assert.equal((await cli(['access-setup', ID, '--mode', 'disabled', '--type', 'x'], { client })).code, 2);
+  assert.deepEqual(sent, []);
+  for (const argv of [['--access-type', 'otp', '--password', 'x'], ['--access-type', 'send_code', '--user', 'a@b.c'], ['--access-type', 'google', '--user', 'a@b.c', '--type', 'flipbook']]) assert.equal((await add(...argv)).code, 0, argv.join(' '));
+});
+
 test('a spreadsheet export is read as it is meant', async () => {
   const names = [];
   const run = (text) => { names.length = 0; return cli(['batch', 'b.csv'], { files: { 'b.csv': text }, client: publishing({ convertAsync: async (b) => { names.push(b.title); return { id: ID, state: 'processed' }; } }) }); };
@@ -127,6 +162,7 @@ test('a spreadsheet export is read as it is meant', async () => {
     assert.equal((await run(text)).code, 0, text);
     assert.deepEqual(names, ['A'], text);
   }
+  assert.equal((await run('name,source,description\nA,https://x/a.pdf,"First line, with a comma\nSecond line, see https://x/y"\n')).code, 0);
   const pair = await run('name,source\n"A,https://x/a.pdf\n"B,https://x/b.pdf\nC,https://x/c.pdf\n');
   assert.equal(pair.code, 2);
   assert.match(pair.err, /text after a closing quote/);
@@ -139,6 +175,8 @@ test('a spreadsheet export is read as it is meant', async () => {
 test('a batch file with a stray quote, a misspelled column or an unnamed row is refused', async () => {
   const run = (text) => cli(['batch', 'b.csv', '--yes'], { files: { 'b.csv': text }, client: { convertAsync: () => assert.fail('sent') } });
   assert.match((await run('name,source\n"A,https://x/a.pdf\nB,https://x/b.pdf\n')).err, /never closed/);
+  for (const text of ['name,source\n"Scanner tips,https://x/a.pdf\nBur kit 12",https://x/b.pdf\n', 'name,source,note\nA,https://x/a.pdf,"5 inch\nB,https://x/b.pdf,7 inch",\n',
+    `name,source,note\nA,https://x/a.pdf,"5 inch\nB,${'d'.repeat(33)},7 inch"\n`]) assert.match((await run(text)).err, /row 1 seems to hold the row after it too/, text);
   assert.match((await run('name,source,purpse\nA,https://x/a.pdf,review\n')).err, /unknown column: purpse/);
   assert.match((await run('name,source\nCrowns, the guide,https://x/a.pdf\n')).err, /row 1 has more values than columns/);
   for (const row of [{ name: '', source: 'https://x/a.pdf' }, { name: 'A', source: '' }]) assert.throws(() => rowToSpec(row), /needs a name and a source/);

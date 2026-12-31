@@ -84,6 +84,7 @@ current note with `heyzine details <id> --json`, edit the `published` line, and 
 it back with `heyzine design <id> --private-note "<full note>"` (free words you leave out
 are gone, and a register line you leave out stays). To take a register line out, write it
 with nothing after it, as in `embedded =`. The same works for a tag, as in `--tags "course:"`.
+When that is all you type, the free words and the other tags stay.
 
 When the new edition lives at a DIFFERENT URL, use `heyzine replace-pdf <id> <url> --json`
 (the account must be enabled by Heyzine support). It answers in about five seconds with

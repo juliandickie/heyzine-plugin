@@ -15,7 +15,8 @@
   redirects is judged by where it ends, and a signed address is no longer printed in full.
 - An empty flag is refused. `access-setup --mode everyone --password "$PW"` with `PW` unset
   sent no password at all. `--mode everyone` with no password flag is refused too, and so are
-  a mistyped `--mode` and an `access-remove` that names nobody. One space still clears a
+  a mistyped `--mode`, `--type` or `--access-type`, an `access-add` without the user or password
+  that its type needs, and an `access-remove` that names nobody. One space still clears a
   subtitle.
 - `design --tags` and `design --private-note` keep the register (purpose, course, source and
   the rest). They used to wipe it, and with it the check for a document that is already
@@ -26,8 +27,8 @@
   too many values. A row with no name fails alone. Empty columns at the end of a spreadsheet
   export are fine. It says when there is no inventory to check against, and names a link that
   is not live yet.
-- A Drive link made by `heyzine drive-url` is recognised as the same Drive file, so `batch` and
-  `publish` find the flipbook that exists.
+- A Drive link made by `heyzine drive-url` is recognised as the same Drive file, so `batch` finds
+  the flipbook that exists.
 - `whoami` counts every flipbook, not one page. An odd answer from the list is an error, not an
   empty account. A bookshelf list that cannot be read is named in the error.
 - `reconcile` shows up to three near misses for a missing name.

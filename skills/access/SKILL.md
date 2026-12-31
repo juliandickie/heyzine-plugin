@@ -59,7 +59,8 @@ A password given with `--password` appears in the process list and in the sessio
 transcript on disk. Prefer `--password-stdin` and pipe the value in (for example
 `printf '%s\n' "$PW" | heyzine access-add <id> --access-type pass_only --password-stdin`),
 which keeps it out of both. A password typed into the `printf` command itself is still in the
-transcript, so have the user set `PW` in the shell first when that matters.
+transcript. When that matters, have the user run the whole command themselves in a terminal,
+because a `PW` that they set there does not reach a command that you run.
 
 ## Report
 

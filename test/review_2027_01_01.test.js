@@ -176,7 +176,7 @@ test('a batch file with a stray quote, a misspelled column or an unnamed row is 
   const run = (text) => cli(['batch', 'b.csv', '--yes'], { files: { 'b.csv': text }, client: { convertAsync: () => assert.fail('sent') } });
   assert.match((await run('name,source\n"A,https://x/a.pdf\nB,https://x/b.pdf\n')).err, /never closed/);
   for (const text of ['name,source\n"Scanner tips,https://x/a.pdf\nBur kit 12",https://x/b.pdf\n', 'name,source,note\nA,https://x/a.pdf,"5 inch\nB,https://x/b.pdf,7 inch",\n',
-    `name,source,note\nA,https://x/a.pdf,"5 inch\nB,${'d'.repeat(33)},7 inch"\n`]) assert.match((await run(text)).err, /row 1 seems to hold the row after it too/, text);
+    'source,note,name\nhttps://x/a.pdf,"5 inch\nhttps://x/b.pdf,7 inch",B\n', `name,source,note\nA,https://x/a.pdf,"5 inch\nB,${'d'.repeat(33)},7 inch"\n`]) assert.match((await run(text)).err, /row 1 seems to hold the row after it too/, text);
   assert.match((await run('name,source,purpse\nA,https://x/a.pdf,review\n')).err, /unknown column: purpse/);
   assert.match((await run('name,source\nCrowns, the guide,https://x/a.pdf\n')).err, /row 1 has more values than columns/);
   for (const row of [{ name: '', source: 'https://x/a.pdf' }, { name: 'A', source: '' }]) assert.throws(() => rowToSpec(row), /needs a name and a source/);

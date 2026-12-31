@@ -14,8 +14,9 @@
   flipbook. `convert` now checks the source first, as `publish` and `batch` do. A source that
   redirects is judged by where it ends, and a signed address is no longer printed in full.
 - An empty flag is refused. `access-setup --mode everyone --password "$PW"` with `PW` unset
-  sent no password at all. `--mode everyone` with no password flag is refused too. One space
-  still clears a subtitle.
+  sent no password at all. `--mode everyone` with no password flag is refused too, and so are
+  a mistyped `--mode` and an `access-remove` that names nobody. One space still clears a
+  subtitle.
 - `design --tags` and `design --private-note` keep the register (purpose, course, source and
   the rest). They used to wipe it, and with it the check for a document that is already
   published. An empty value takes one entry out, as in `--tags "course:"` or

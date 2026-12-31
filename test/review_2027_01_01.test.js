@@ -16,10 +16,10 @@ import { main as bridge, headerFileName, isAlive } from '../scripts/run-mcp.mjs'
 const ID = 'a1b2c3d4e5f60718293a4b5c6d7e8f9012345678.pdf';
 const root = path.join(import.meta.dirname, '..');
 
-async function cli(argv, { client = {}, files = {}, type = 'application/pdf', status = 200, fetch, settings = {} } = {}) {
+async function cli(argv, { client = {}, files = {}, type = 'application/pdf', status = 200, fetch, settings = {}, stdin } = {}) {
   const out = []; const err = []; const written = {};
   const code = await main(argv, {
-    env: { HEYZINE_PLUGIN_DATA: '/data' }, stdout: { write: (s) => out.push(s) }, stderr: { write: (s) => err.push(s) },
+    env: { HEYZINE_PLUGIN_DATA: '/data' }, stdout: { write: (s) => out.push(s) }, stderr: { write: (s) => err.push(s) }, stdin,
     resolveKey: async () => ({ key: 'K', source: 'file' }),
     resolveSettings: async () => ({ configPath: '/cfg', clientId: 'cid', publicHost: '', templateId: '', urlDomain: '', defaultTags: '', ...settings }),
     makeClient: () => client,
@@ -39,9 +39,11 @@ const publishing = (over = {}) => ({
 test('a web page is never converted, so a sign-in page cannot replace a live flipbook', async () => {
   const never = { convertSync: () => assert.fail('sent'), convertAsync: () => assert.fail('sent') };
   for (const argv of [['convert', 'https://x/y.pdf', '--replace'], ['convert', 'https://x/y.pdf'], ['publish', 'https://x/y.pdf', '--name', 'Doc']]) {
-    const page = await cli(argv, { client: never, type: 'text/html; charset=utf-8' });
-    assert.equal(page.code, 1);
-    assert.match(page.err, /web page, not a document/);
+    for (const type of ['text/html; charset=utf-8', 'application/xhtml+xml']) {
+      const page = await cli(argv, { client: never, type });
+      assert.equal(page.code, 1);
+      assert.match(page.err, /web page, not a document/);
+    }
     assert.equal((await cli(argv, { client: never, status: 404 })).code, 1);
   }
 });
@@ -74,6 +76,9 @@ test('an empty flag is refused, because an unset password would leave the flipbo
   const none = await cli(['access-setup', ID, '--mode', 'everyone'], { client });
   assert.equal(none.code, 2);
   assert.match(none.err, /needs --password-stdin or --password/);
+  assert.match((await cli(['access-remove', ID], { client })).err, /Name the entry to remove/);
+  assert.equal((await cli(['access-setup', ID, '--mode', 'everone', '--password', 'x'], { client })).code, 2);
+  assert.equal((await cli(['access-setup', ID, '--mode', 'everyone', '--password-stdin'], { client, stdin: ['  \n'] })).code, 2);
   const calls = [];
   const ok = { accessSetup: async (b) => { calls.push(b); return {}; }, updateDesign: async (id, b) => { calls.push(b); return {}; } };
   assert.equal((await cli(['access-setup', ID, '--mode', 'disabled'], { client: ok })).code, 0);

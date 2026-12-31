@@ -141,7 +141,7 @@ and one-time email access need Premium; custom URL path and subdomain, statistic
 lead forms need Professional; logos need Standard; `flipbook-replace` needs support
 enablement on any paid plan. Free keeps five flipbooks. Fair use, no published rate
 limit; the CLI retries 429 and 5xx three times with backoff on GET and the two convert
-endpoints, and never on a write.
+endpoints, never on another write, and never past the request's own time limit.
 
 ## curl examples
 

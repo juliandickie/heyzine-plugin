@@ -52,12 +52,15 @@ heyzine batch <batch.csv> --yes --concurrency 2 [--skip-verify] --json
 Add `--skip-verify` to skip the per-row live GET of both public URLs when the batch is
 large and you will verify a sample by eye afterwards. Without it every converted row is
 checked, but the check does not change the row's status - a row whose URLs do not answer
-200 is still reported `converted`, with both URLs in the results so the operator can open
-them. There is no verify column in the results CSV; read the status, then open the URLs.
+200 is still reported `converted`, with `not live yet` and the address in its error column.
+Open those again after a few minutes.
+
+The whole file is refused, before anything is published, when it has a column the CLI does
+not know, a stray quote, or a row with more values than columns.
 
 Progress goes to stderr one line per row. Each row runs the same source preflight as
-a single publish - a non-public Drive file fails that row alone with a content-type
-warning in its error column rather than aborting the batch. A `replace` row runs on
+a single publish - a non-public Drive file fails that row alone, with "The source is a web
+page" in its error column, rather than aborting the batch. A `replace` row runs on
 the slower blocking endpoint (no polling) but keeps the flipbook's id and both public
 URLs.
 
@@ -76,8 +79,8 @@ key; nothing needs a person present.
 
 - Failed rows - read the error column. `conversion_failed` usually means the source
   URL redirected or was not a document; check with
-  `curl -sS -o /dev/null -D - -r 0-0 "<url>"`. A non-public Drive file shows as a
-  `content-type text/html` warning caught at the preflight - fix the file's sharing to
+  `curl -sS -o /dev/null -D - -r 0-0 "<url>"`. "The source is a web
+  page" usually means a Drive file that is not public - fix the file's sharing to
   anyone-with-link and re-run; only the failed rows convert again.
 - Short links - for each converted row with `idd_to`, create or edit the short link
   with the Short.io tools to the public host URL. Write the results CSV back to the

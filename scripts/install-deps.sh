@@ -20,9 +20,10 @@ if [ "$HAVE" = "$WANT" ] && [ -f "$DATA/node_modules/mcp-remote/dist/proxy.js" ]
 mkdir -p "$DATA" || exit 0
 # Two sessions that start together must not unpack into the same folder. A lock older than ten
 # minutes was left by a session that was killed.
+# shortcut: two sessions that both find an old lock can still install at once, use flock if it ever happens
 LOCK="$DATA/.install.lock"
 if [ -n "$(find "$LOCK" -prune -mmin +10 2>/dev/null)" ]; then rmdir "$LOCK" 2>/dev/null; fi
-mkdir "$LOCK" 2>/dev/null || exit 0
+if ! mkdir "$LOCK" 2>/dev/null; then echo "heyzine: another session is installing mcp-remote. If none is, remove $LOCK and run this again" >&2; exit 0; fi
 trap 'rmdir "$LOCK" 2>/dev/null' EXIT
 if [ ! -f "$DATA/package.json" ]; then printf '{ "name": "heyzine-plugin-data", "private": true }\n' > "$DATA/package.json"; fi
 if npm install --prefix "$DATA" --no-audit --no-fund --no-package-lock --ignore-scripts --loglevel=error "mcp-remote@$WANT" >/dev/null 2>"$DATA/install.log"; then

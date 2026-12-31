@@ -11,15 +11,22 @@
 
 - A web page is never converted. A private Drive file answers with a sign-in page, and Heyzine
   converts that without complaint, so `convert --replace` could put it in place of a live
-  flipbook. `convert` now checks the source first, as `publish` and `batch` do.
+  flipbook. `convert` now checks the source first, as `publish` and `batch` do. A source that
+  redirects is judged by where it ends, and a signed address is no longer printed in full.
 - An empty flag is refused. `access-setup --mode everyone --password "$PW"` with `PW` unset
-  sent no password at all.
+  sent no password at all. `--mode everyone` with no password flag is refused too. One space
+  still clears a subtitle.
 - `design --tags` and `design --private-note` keep the register (purpose, course, source and
   the rest). They used to wipe it, and with it the check for a document that is already
-  published.
-- `batch` refuses a file with a quote that is never closed (the rest of the rows vanished), an
-  unknown column, a row with too many values, or a row with no name. It says when there is no
-  inventory to check against, and names a link that is not live yet.
+  published. An empty value takes one entry out, as in `--tags "course:"` or
+  `--private-note "embedded ="`. A line left out to fit the 200 characters is named, and the
+  source address is never one of them.
+- `batch` refuses a file with a stray quote (rows vanished), an unknown column, or a row with
+  too many values. A row with no name fails alone. Empty columns at the end of a spreadsheet
+  export are fine. It says when there is no inventory to check against, and names a link that
+  is not live yet.
+- A Drive link made by `heyzine drive-url` is recognised as the same Drive file, so `batch` and
+  `publish` find the flipbook that exists.
 - `whoami` counts every flipbook, not one page. An odd answer from the list is an error, not an
   empty account. A bookshelf list that cannot be read is named in the error.
 - `reconcile` shows up to three near misses for a missing name.

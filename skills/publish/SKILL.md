@@ -21,13 +21,11 @@ work in this skill is getting the source staged, choosing the purpose, and verif
   and take the file id. The staged file is permanent - it is the source of truth for
   revisions.
 
-The CLI runs a source preflight before converting. A redirecting or non-document URL
-prints `heyzine: source warning - ...` on stderr and the conversion continues - read
-the warning but let it proceed unless it names the wrong resource. An HTTP 4xx source
-is refused outright with a validation error - fix the URL or the sharing and retry. A
-non-public Drive file surfaces as this same warning with `content-type text/html` -
-treat that specific warning as a stop, fix the file's sharing to anyone-with-link in
-Drive, and only then re-run.
+The CLI runs a source preflight before converting. A redirect prints `heyzine: source
+warning - ...` on stderr and the address it leads to is checked - read the warning but let
+it proceed unless it names the wrong resource. An HTTP 4xx source or a web page is refused
+outright with a validation error. A web page usually means a Drive file that is not public -
+fix the file's sharing to anyone-with-link in Drive, and only then re-run.
 
 ## 2. Check for an existing flipbook first
 
@@ -83,8 +81,9 @@ heyzine convert "$(heyzine drive-url <file id> --json | node -p "JSON.parse(requ
 The id, both public URLs and the short link survive. Confirm `heyzine details <id>`
 shows the new page count. After a revision, refresh the `published` date: read the
 current note with `heyzine details <id> --json`, edit the `published` line, and write
-it back with `heyzine design <id> --private-note "<full note>"` (the design command
-overwrites the whole note, so always write the full text).
+it back with `heyzine design <id> --private-note "<full note>"` (free words you leave out
+are gone, and a register line you leave out stays). To take a register line out, write it
+with nothing after it, as in `embedded =`. The same works for a tag, as in `--tags "course:"`.
 
 When the new edition lives at a DIFFERENT URL, use `heyzine replace-pdf <id> <url> --json`
 (the account must be enabled by Heyzine support). It answers in about five seconds with
@@ -114,8 +113,8 @@ or a URL was not yet 200.
 - `conversion_failed` - report Heyzine's message; check the direct URL with
   `curl -sS -o /dev/null -D - -r 0-0 "<url>"` for a redirect or a non-PDF content type.
 - An HTTP 4xx source at the preflight is refused with a validation error - fix the URL
-  or the Drive sharing and retry. A non-public Drive file shows as a `content-type
-  text/html` warning first; treat that warning as a stop, not something to push through.
+  or the Drive sharing and retry. "The source is a web page, not a document" usually means
+  a Drive file that is not public.
 - `plan` - repeat the server's message and stop; do not remove the feature silently.
 - `timeout` - the conversion continues on Heyzine's side; poll again with the same
   command later.

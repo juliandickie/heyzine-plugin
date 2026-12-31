@@ -7,24 +7,25 @@ import os from 'node:os';
 import path from 'node:path';
 import { main, COMMANDS } from '../lib/cli.mjs';
 import { HeyzineClient, HeyzineError } from '../lib/client.mjs';
-import { runBatch, rowToSpec } from '../lib/batch.mjs';
-import { listAllFlipbooks, reconcile } from '../lib/inventory.mjs';
-import { driveFileId, publicUrl } from '../lib/links.mjs';
-import { main as bridge, headerFileName } from '../scripts/run-mcp.mjs';
+import { preflightExisting } from '../lib/publish.mjs';
+import { BATCH_COLUMNS, runBatch, rowToSpec } from '../lib/batch.mjs';
+import { listAllFlipbooks, parseNamesFile, reconcile, resolveFullId } from '../lib/inventory.mjs';
+import { driveDirectUrl, driveFileId, publicUrl } from '../lib/links.mjs';
+import { main as bridge, headerFileName, isAlive } from '../scripts/run-mcp.mjs';
 
 const ID = 'a1b2c3d4e5f60718293a4b5c6d7e8f9012345678.pdf';
 const root = path.join(import.meta.dirname, '..');
 
-async function cli(argv, { client = {}, files = {}, type = 'application/pdf', status = 200 } = {}) {
+async function cli(argv, { client = {}, files = {}, type = 'application/pdf', status = 200, fetch, settings = {} } = {}) {
   const out = []; const err = []; const written = {};
   const code = await main(argv, {
     env: { HEYZINE_PLUGIN_DATA: '/data' }, stdout: { write: (s) => out.push(s) }, stderr: { write: (s) => err.push(s) },
     resolveKey: async () => ({ key: 'K', source: 'file' }),
-    resolveSettings: async () => ({ configPath: '/cfg', clientId: 'cid', publicHost: '', templateId: '', urlDomain: '', defaultTags: '' }),
+    resolveSettings: async () => ({ configPath: '/cfg', clientId: 'cid', publicHost: '', templateId: '', urlDomain: '', defaultTags: '', ...settings }),
     makeClient: () => client,
     readFile: async (p) => { if (p in files) return files[p]; throw Object.assign(new Error('ENOENT'), { code: 'ENOENT' }); },
     writeFile: async (p, text) => { written[p] = text; }, mkdir: async () => {},
-    fetch: async () => ({ status, headers: { get: (h) => (h === 'content-type' ? type : null) }, body: { cancel: async () => {} } }),
+    fetch: fetch ?? (async () => ({ status, headers: { get: (h) => (h === 'content-type' ? type : null) }, body: { cancel: async () => {} } })),
     sleep: async () => {}, now: (() => { let t = 0; return () => (t += 60000); })(),
   });
   return { code, out: out.join(''), err: err.join(''), written };
@@ -45,12 +46,40 @@ test('a web page is never converted, so a sign-in page cannot replace a live fli
   }
 });
 
+// The source answers with a redirect, and the place it leads to answers with `type`.
+const redirecting = (type) => async (url, { redirect }) => {
+  const headers = redirect === 'follow' ? { 'content-type': type } : { location: 'https://login.example.com/signin?sig=SECRET', 'content-type': 'text/html' };
+  return { status: redirect === 'follow' ? 200 : 303, headers: { get: (h) => headers[h] ?? null }, body: { cancel: async () => {} } };
+};
+
+test('a source that redirects is judged by where it ends, and its signed address is not printed', async () => {
+  const never = { convertSync: () => assert.fail('sent') };
+  const page = await cli(['convert', 'https://x/y', '--replace'], { client: never, fetch: redirecting('Text/HTML') });
+  assert.equal(page.code, 1);
+  assert.match(page.err, /redirects to https:\/\/login\.example\.com\/signin[\s\S]*web page, not a document/);
+  assert.doesNotMatch(page.err, /SECRET/);
+  let sent = 0;
+  assert.equal((await cli(['convert', 'https://x/y', '--replace'], { client: { convertSync: async () => { sent += 1; return {}; } }, fetch: redirecting('application/pdf') })).code, 0);
+  assert.equal(sent, 1);
+  const gone = await cli(['convert', 'https://x/y?sig=SECRET'], { client: never, fetch: async () => { throw Object.assign(new TypeError('fetch failed'), { cause: { code: 'ENOTFOUND' } }); } });
+  assert.match(gone.err, /could not be read from this machine: https:\/\/x\/y \(ENOTFOUND\)/);
+});
+
 test('an empty flag is refused, because an unset password would leave the flipbook open', async () => {
   const client = { accessSetup: () => assert.fail('sent'), accessRemove: () => assert.fail('sent') };
   const open = await cli(['access-setup', ID, '--mode', 'everyone', '--password', ''], { client });
   assert.equal(open.code, 2);
   assert.match(open.err, /--password is empty/);
   assert.equal((await cli(['access-remove', ID, '--user', ' '], { client })).code, 2);
+  const none = await cli(['access-setup', ID, '--mode', 'everyone'], { client });
+  assert.equal(none.code, 2);
+  assert.match(none.err, /needs --password-stdin or --password/);
+  const calls = [];
+  const ok = { accessSetup: async (b) => { calls.push(b); return {}; }, updateDesign: async (id, b) => { calls.push(b); return {}; } };
+  assert.equal((await cli(['access-setup', ID, '--mode', 'disabled'], { client: ok })).code, 0);
+  assert.equal((await cli(['design', ID, '--subtitle', ' '], { client: ok })).code, 0); // the only way to clear one
+  assert.equal(calls[1].subtitle, ' ');
+  assert.equal((await cli(['design', ID, '--subtitle', ''], { client: ok })).code, 2);
 });
 
 test('design keeps the register when it changes tags or the note', async () => {
@@ -63,8 +92,43 @@ test('design keeps the register when it changes tags or the note', async () => {
   assert.deepEqual(sent.tags.split(',').sort(), ['course:new', 'purpose:review', 'vip']);
   assert.match(sent.private_note, /source_drive_id = 1Abc[\s\S]*new words/);
   assert.doesNotMatch(sent.private_note, /old words/);
+  await cli(['design', ID, '--tags', 'course:new'], { client });
+  assert.deepEqual(sent.tags.split(',').sort(), ['course:new', 'purpose:review']);
   await cli(['design', ID, '--idd-to', 'x', '--private-note', 'new words'], { client });
   assert.match(sent.private_note, /source_drive_id = 1Abc[\s\S]*idd_to = x[\s\S]*new words/);
+});
+
+test('design says what it takes out of the register, and never loses the address that --replace needs', async () => {
+  let sent;
+  const saved = { tags: 'purpose:review,course:asde,team:x,old', private: `source_url = https://x/${'a'.repeat(110)}.pdf\nsource_name = Guide\npublished = 2026-09-15\npublished_by = heyzine-plugin` };
+  const client = { flipbookDetails: async () => saved, updateDesign: async (id, fields) => { sent = fields; return {}; } };
+  const full = await cli(['design', ID, '--private-note', 'w'.repeat(60)], { client });
+  assert.equal(full.code, 2);
+  assert.match(full.err, /no room left for its source_url/);
+  assert.equal(sent, undefined);
+  const trimmed = await cli(['design', ID, '--private-note', 'published = 2027-01-01\nChecked twice'], { client });
+  assert.match(trimmed.err, /left out of the note to make it fit: published_by/);
+  assert.match(sent.private_note, /published = 2027-01-01/); // the new line wins over the saved one
+  assert.match(sent.private_note, /source_url/);
+  await cli(['design', ID, '--tags', 'vip,course:', '--private-note', 'source_name ='], { client });
+  assert.deepEqual(sent.tags.split(',').sort(), ['purpose:review', 'vip']);
+  assert.doesNotMatch(sent.private_note, /source_name/);
+});
+
+test('a spreadsheet export is read as it is meant', async () => {
+  const names = [];
+  const run = (text) => { names.length = 0; return cli(['batch', 'b.csv'], { files: { 'b.csv': text }, client: publishing({ convertAsync: async (b) => { names.push(b.title); return { id: ID, state: 'processed' }; } }) }); };
+  for (const text of ['name,source,\nA,https://x/a.pdf,\n', 'name,,source,,\nA,,https://x/a.pdf,,\n', `${String.fromCharCode(0xfeff)}"name","source"\r\n"A" ,"https://x/a.pdf"\r\n`, 'name,source\nA,https://x/a.pdf,,\n']) {
+    assert.equal((await run(text)).code, 0, text);
+    assert.deepEqual(names, ['A'], text);
+  }
+  const pair = await run('name,source\n"A,https://x/a.pdf\n"B,https://x/b.pdf\nC,https://x/c.pdf\n');
+  assert.equal(pair.code, 2);
+  assert.match(pair.err, /text after a closing quote/);
+  assert.match((await run('name,source,\nA,https://x/a.pdf,review\n')).err, /column 3 has values and no name/);
+  assert.deepEqual(names, []);
+  assert.deepEqual(rowToSpec(Object.fromEntries(BATCH_COLUMNS.map((c) => [c, 'true']))).design.page_effect, 'true');
+  assert.deepEqual(parseNamesFile('Crowns, part 1\n"Bridges\nInlays'), ['Crowns, part 1', '"Bridges', 'Inlays']);
 });
 
 test('a batch file with a stray quote, a misspelled column or an unnamed row is refused', async () => {
@@ -81,7 +145,9 @@ test('a batch says when nothing was checked against what exists, and when a link
   const publish = async () => ({ id: ID, url: 'u', verify: [{ url: 'https://h/x.html', ok: false, status: 404 }, { url: 'b', ok: true, status: 200 }] });
   const { results } = await runBatch({}, [{ name: 'Doc', source: 'https://x/a.pdf' }], { publish });
   assert.equal(results[0].status, 'converted');
-  assert.match(results[0].error, /not live yet: https:\/\/h\/x\.html \(HTTP 404\)/);
+  assert.equal(results[0].error, 'not live yet: https://h/x.html (HTTP 404)');
+  const offline = await runBatch({}, [{ name: 'Doc', source: 'https://x/a.pdf' }], { publish: async () => ({ id: ID, verify: [{ url: 'u', ok: false, status: 0, error: 'fetch failed' }] }) });
+  assert.match(offline.results[0].error, /u \(fetch failed\)/);
 });
 
 test('whoami counts every flipbook, and an odd list answer is not an empty account', async () => {
@@ -110,6 +176,13 @@ test('a plain word is not a Drive id, and a custom address is kept', () => {
   assert.equal(driveFileId('1pPGgWy-nO2vfLY7jypSOIH1QvqyKGYWl'), '1pPGgWy-nO2vfLY7jypSOIH1QvqyKGYWl');
   const custom = { id: ID, links: { custom: 'https://docs.example.com/guide', base: 'https://heyzine.com/flip-book/a1b2c3d4e5.html' } };
   assert.equal(publicUrl(custom, 'docs.aflip.in'), 'https://docs.example.com/guide');
+  for (const address of ['https://docs.example.com/guide.html', 'https://docs.example.com/guides/zirconia']) {
+    const items = [{ id: 'other', links: {} }, { id: ID, links: { custom: address } }];
+    assert.equal(resolveFullId(`${address}?x=1`, { items })?.full, ID, address);
+  }
+  const drive = '1pPGgWy-nO2vfLY7jypSOIH1QvqyKGYWl';
+  const saved = { items: [{ id: ID, title: 'Other', register: { fields: { source_drive_id: drive } } }] };
+  for (const form of ['usercontent', 'uc']) assert.equal(preflightExisting({ source: driveDirectUrl(drive, { form }), name: 'New' }, saved)?.id, ID, form);
 });
 
 test('a missing name shows its near misses, so nobody publishes a second copy', () => {
@@ -118,6 +191,9 @@ test('a missing name shows its near misses, so nobody publishes a second copy', 
   assert.equal(row.status, 'missing');
   assert.deepEqual(row.candidates.map((c) => c.tier), ['near']);
   assert.deepEqual(reconcile(['Something else'], { items })[0].candidates, []);
+  const many = ['a b c d x y', 'a b c d x', 'a b c d y z', 'a b c d e x y'].map((title, i) => ({ id: String(i), title }));
+  assert.deepEqual(reconcile(['a b c d e f'], { items: many })[0].candidates.map((c) => c.title), ['a b c d e x y', 'a b c d x', 'a b c d x y']);
+  assert.deepEqual(reconcile(['a b c d e f'], { items: [{ id: '1', title: 'a b c x y z' }] })[0].candidates, []);
 });
 
 test('help gives the full usage line of every command', async () => {
@@ -129,19 +205,25 @@ test('help gives the full usage line of every command', async () => {
 });
 
 const start = (over = {}) => {
-  const removed = [];
+  const removed = []; const said = [];
   const spawnImpl = () => ({ kill() {}, on(event, done) { if (event === 'exit') setImmediate(() => done(over.code ?? null, over.signal ?? null)); } });
   return bridge({
     env: { HEYZINE_PLUGIN_DATA: '/data' }, resolve: async () => ({ key: 'K' }), write: async () => {}, mkdirp: async () => {}, chmodImpl: async () => {},
-    rmImpl: async (f) => { removed.push(path.basename(f)); }, exists: () => true, spawnImpl, stderr: { write() {} }, pid: 10, onSignal: () => {},
-    list: async () => [headerFileName(10), headerFileName(11), headerFileName(12), 'inventory.json'], alive: (pid) => pid !== 11,
-  }).then((code) => ({ code, removed }));
+    rmImpl: async (f) => { if (over.stuck && f.includes('11')) throw new Error('EPERM'); removed.push(path.basename(f)); }, exists: () => true, spawnImpl, stderr: { write: (s) => said.push(s) }, pid: 10, onSignal: () => {},
+    list: async () => [headerFileName(10), headerFileName(11), headerFileName(12), 'inventory.json', 'mcp-remote-11.headers.bak'], alive: (pid) => pid !== 11,
+  }).then((code) => ({ code, removed, said: said.join('') }));
 };
 
 test('the bridge removes the key file of a bridge that crashed, and never one that runs', async () => {
   const { removed } = await start({ code: 0 });
   assert.ok(removed.includes(headerFileName(11)));
-  assert.ok(!removed.includes(headerFileName(12)) && !removed.includes('inventory.json'));
+  assert.deepEqual(removed.filter((f) => f !== headerFileName(10)), [headerFileName(11)]);
+  const stuck = await start({ code: 0, stuck: true });
+  assert.equal(stuck.code, 0);
+  assert.match(stuck.said, /could not be removed: EPERM/);
+  assert.equal(isAlive(process.pid), true);
+  assert.equal(isAlive(1), true); // not ours, so the answer is EPERM
+  assert.equal(isAlive(spawnSync(process.execPath, ['-e', '']).pid), false);
 });
 
 test('the bridge passes on the signal that ended it', async () => {
@@ -156,7 +238,9 @@ test('the install hook lets one session install at a time, and never fails witho
   const run = (env) => spawnSync('bash', [path.join(root, 'scripts', 'install-deps.sh')], { encoding: 'utf8', env: { PATH: `${bin}:${process.env.PATH}`, CLAUDE_PLUGIN_ROOT: root, ...env } });
   const lock = path.join(data, '.install.lock');
   mkdirSync(lock);
-  assert.equal(run({ CLAUDE_PLUGIN_DATA: data }).status, 0);
+  const waiting = run({ CLAUDE_PLUGIN_DATA: data });
+  assert.equal(waiting.status, 0);
+  assert.match(waiting.stderr, /another session is installing/);
   assert.equal(existsSync(path.join(dir, 'npm.log')), false, 'another session is installing');
   utimesSync(lock, new Date(0), new Date(0)); // left behind by a killed session
   run({ CLAUDE_PLUGIN_DATA: data });

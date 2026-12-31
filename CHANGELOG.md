@@ -9,6 +9,26 @@
   and the publish result gains `template`, the id applied. A config file without the table
   works as before.
 
+- A web page is never converted. A private Drive file answers with a sign-in page, and Heyzine
+  converts that without complaint, so `convert --replace` could put it in place of a live
+  flipbook. `convert` now checks the source first, as `publish` and `batch` do.
+- An empty flag is refused. `access-setup --mode everyone --password "$PW"` with `PW` unset
+  sent no password at all.
+- `design --tags` and `design --private-note` keep the register (purpose, course, source and
+  the rest). They used to wipe it, and with it the check for a document that is already
+  published.
+- `batch` refuses a file with a quote that is never closed (the rest of the rows vanished), an
+  unknown column, a row with too many values, or a row with no name. It says when there is no
+  inventory to check against, and names a link that is not live yet.
+- `whoami` counts every flipbook, not one page. An odd answer from the list is an error, not an
+  empty account. A bookshelf list that cannot be read is named in the error.
+- `reconcile` shows up to three near misses for a missing name.
+- A custom address is shown as it is, even when `public_host` is set. A plain word such as
+  `annual-report` is no longer taken for a Drive id.
+- A blocking convert stops trying again once its 15 minutes are used.
+- The MCP bridge removes the key file that a crashed bridge left behind, and passes on the
+  signal that ended it. Two sessions no longer install into the same folder at once.
+
 ## 0.1.5 - 2026-09-30
 
 - `replace-pdf` tested live after Heyzine support enabled the endpoint on the reference

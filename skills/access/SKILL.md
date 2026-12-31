@@ -11,7 +11,7 @@ Protection has a mode on the publication plus, for `users` mode, credential entr
 ## Modes
 
 ```bash
-heyzine access-setup <id> --mode everyone --password "<shared>" [--type bookshelf]
+printf '%s\n' "<shared>" | heyzine access-setup <id> --mode everyone --password-stdin [--type bookshelf]
 heyzine access-setup <id> --mode users [--text-user "Your email"] [--text-password "Your code"]
 heyzine access-setup <id> --mode disabled        # makes it public again - confirm first
 ```
@@ -21,14 +21,14 @@ Set the mode before adding entries in `users` mode.
 ## Entries
 
 ```bash
-heyzine access-add <id> --access-type user_pass --user "<email>" --password "<pw>"
+printf '%s\n' "<pw>" | heyzine access-add <id> --access-type user_pass --user "<email>" --password-stdin
 heyzine access-add <id> --access-type google --user "<google email>"
-heyzine access-add <id> --access-type pass_only --password "<pw>"
-heyzine access-add <id> --access-type otp --password "<one time pw>"
+printf '%s\n' "<pw>" | heyzine access-add <id> --access-type pass_only --password-stdin
+printf '%s\n' "<one time pw>" | heyzine access-add <id> --access-type otp --password-stdin
 heyzine access-add <id> --access-type email_link --user "<email>"     # Premium
 heyzine access-add <id> --access-type email_code --user "<email>"     # Premium
 heyzine access-add <id> --access-type send_code --user "<email>"      # Premium, emails a code immediately
-heyzine access-remove <id> --user "<email>"          # or --password "<pw>" for password-only entries
+heyzine access-remove <id> --user "<email>"          # or --password-stdin for password-only entries
 ```
 
 Add `--type bookshelf` when the target is a shelf. MCP alternative -

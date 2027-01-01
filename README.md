@@ -19,7 +19,7 @@ hosted server at https://heyzine.com/mcp for conversational use.
 
 ## Status
 
-0.1.5, released 2026-09-30 - public GitHub repo, listed in the outfit and ai-loadout
+0.1.6, released 2027-01-02 - public GitHub repo, listed in the outfit and ai-loadout
 catalogs, installed as `heyzine@outfit`. In use since 2026-09-15, when the first real
 batch converted, registered and linked 37 course review PDFs. The replace endpoint was
 tested live on 2026-09-30. Account records live outside the repo.

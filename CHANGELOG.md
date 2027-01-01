@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.1.6 - 2027-01-02
 
 - New `[templates]` table in the config file. It maps a course, a purpose or any other name to
   a flipbook id, so each can have its own design. `publish` and `batch` use the first match of

@@ -8,10 +8,12 @@
 // credential in plain text and must never be copied, backed up, committed or otherwise
 // moved out of the plugin data dir. The key is also stripped from the child's environment.
 // The name carries this process's pid, so two bridges running at once (two sessions, or a
-// desktop and a terminal one) never share, overwrite or delete each other's file.
-import { writeFile, mkdir, chmod, rm } from 'node:fs/promises';
+// desktop and a terminal one) never share, overwrite or delete each other's file. The file of
+// a bridge that no longer runs is removed at the next start.
+import { writeFile, mkdir, chmod, readdir, rm } from 'node:fs/promises';
 import { existsSync, realpathSync } from 'node:fs';
 import { spawn } from 'node:child_process';
+import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { resolveKey, dataDir, ConfigError } from '../lib/config.mjs';
@@ -42,9 +44,24 @@ export function childEnv(env) {
   return out;
 }
 
+export function isAlive(pid) {
+  try { process.kill(pid, 0); return true; } catch (error) { return error.code !== 'ESRCH'; }
+}
+
+// A bridge that was killed leaves its header file behind, with a live key in it.
+async function sweep({ dir, pid, list, alive, rmImpl, stderr }) {
+  for (const name of await list(dir).catch(() => [])) {
+    const owner = Number(name.match(/^mcp-remote-(\d+)\.headers$/)?.[1]);
+    if (owner && owner !== pid && !alive(owner)) {
+      await rmImpl(path.join(dir, name), { force: true }).catch((error) => stderr.write(`heyzine: an old key file could not be removed: ${error.message}\n`));
+    }
+  }
+}
+
 export async function main({
   env = process.env, resolve = resolveKey, write = writeFile, mkdirp = mkdir, chmodImpl = chmod, rmImpl = rm, exists = existsSync,
   spawnImpl = spawn, stderr = process.stderr, execPath = process.execPath, pid = process.pid,
+  list = readdir, alive = isAlive,
   onSignal = (handler) => { for (const sig of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(sig, () => handler(sig)); },
 } = {}) {
   const dir = dataDir({ env });
@@ -53,6 +70,7 @@ export async function main({
     stderr.write(`heyzine: mcp-remote is not installed in ${dir}. Open a new session (the SessionStart hook installs it) or run: "${env.CLAUDE_PLUGIN_ROOT ?? '<plugin root>'}/scripts/install-deps.sh"\n`);
     return 2;
   }
+  await sweep({ dir, pid, list, alive, rmImpl, stderr });
   let key = null;
   try {
     ({ key } = await resolve({ env, warn: (m) => stderr.write(`heyzine: ${m}\n`) }));
@@ -88,7 +106,7 @@ export async function main({
     try { await rmImpl(headerFile, { force: true }); } catch { /* best effort - the key file may already be gone */ }
   };
   return new Promise((done) => {
-    child.on('exit', (code) => { cleanup().then(() => done(code ?? 1)); });
+    child.on('exit', (code, signal) => { cleanup().then(() => done(code ?? (signal ? 128 + os.constants.signals[signal] : 1))); });
     child.on('error', (error) => {
       stderr.write(`heyzine: failed to start mcp-remote: ${error.message}\n`);
       cleanup().then(() => done(2));

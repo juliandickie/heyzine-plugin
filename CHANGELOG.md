@@ -9,6 +9,37 @@
   and the publish result gains `template`, the id applied. A config file without the table
   works as before.
 
+- A web page is never converted. A private Drive file answers with a sign-in page, and Heyzine
+  converts that without complaint, so `convert --replace` could put it in place of a live
+  flipbook. `convert` now checks the source first, as `publish` and `batch` do. A source that
+  redirects is judged by where it ends, and a signed address is no longer printed in full.
+- An empty flag is refused. `access-setup --mode everyone --password "$PW"` with `PW` unset
+  sent no password at all. `--mode everyone` with no password flag is refused too, and so are
+  a mistyped `--mode`, `--type` or `--access-type`, an `access-add` without the user or password
+  that its type needs, and an `access-remove` that names nobody. One space still clears a
+  subtitle.
+- `design --tags` and `design --private-note` keep the register (purpose, course, source and
+  the rest). They used to wipe it, and with it the check for a document that is already
+  published. An empty value takes one entry out, as in `--tags "course:"` or
+  `--private-note "embedded ="`. A line left out to fit the 200 characters is named, and the
+  source address is never one of them.
+- `batch` refuses a file with a stray quote (rows vanished), an unknown column, or a row with
+  too many values. A row with no name fails alone. Empty columns at the end of a spreadsheet
+  export are fine. It says when there is no inventory to check against, and names a link that
+  is not live yet.
+- A Drive link made by `heyzine drive-url` is recognised as the same Drive file, so `batch` finds
+  the flipbook that exists.
+- `whoami` counts every flipbook, not one page. An odd answer from the list is an error, not an
+  empty account. A bookshelf list that cannot be read is named in the error.
+- `reconcile` shows up to three near misses for a missing name.
+- A custom address is shown as it is, even when `public_host` is set. A plain word such as
+  `annual-report` is no longer taken for a Drive id.
+- On Windows, the 1Password command is found (`op.exe`), and the warning about file permissions
+  no longer shows on every run. Windows has no such permissions.
+- A blocking convert stops trying again once its 15 minutes are used.
+- The MCP bridge removes the key file that a crashed bridge left behind, and passes on the
+  signal that ended it. Two sessions no longer install into the same folder at once.
+
 ## 0.1.5 - 2026-09-30
 
 - `replace-pdf` tested live after Heyzine support enabled the endpoint on the reference

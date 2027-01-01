@@ -21,8 +21,8 @@ LearnDash course material, website embeds, bookshelves, access lists.
    session (the host sometimes does not spawn plugin servers), the CLI is the fallback,
    not a reason to stop.
 
-Publishing from the CLI runs a source preflight - a redirecting or non-document URL is
-warned about, an HTTP 4xx source is refused - and a note passed with --note keeps only
+Publishing from the CLI runs a source preflight - a redirect is warned about, an HTTP 4xx
+source or a web page is refused - and a note passed with --note keeps only
 its free text (key = value lines are dropped so they cannot overwrite the register).
 
 Both need a key. Run `/heyzine:setup` once per machine.

@@ -159,7 +159,8 @@ Every request carries a timeout - 60 seconds, or 15 minutes for the blocking rep
 endpoint, which really does take minutes on a large document. A request that runs out of
 time fails with the `timeout` code and is never retried, because the server may well be
 part way through the work. Transient failures (a network error, a 429, a 5xx) are retried
-three times with backoff on GET requests and on the two convert endpoints only; every
+three times with backoff on GET requests and on the two convert endpoints only, and not
+again once the time limit is used up; every
 other POST or PATCH is attempted exactly once, since retrying a write can publish,
 delete, reorder or grant twice.
 
@@ -269,8 +270,9 @@ The contract the launcher keeps, asserted by `test/launcher.test.js`.
 - The key never appears in `argv`. It is written to a header file in the plugin data dir
   with mode 0600 and passed to `mcp-remote` as `--header-file`.
 - The header file is named `mcp-remote-<pid>.headers`, one per launcher process, and the
-  launcher touches only its own. Two bridges running at once (a desktop session and a
-  terminal one, say) never share, overwrite or delete each other's file.
+  launcher never touches the file of a bridge that is running. Two at once (a desktop
+  session and a terminal one, say) never share, overwrite or delete each other's file. A
+  file left by a bridge that was killed is removed at the next start.
 - The header file is removed before it is rewritten and again when the child exits, so
   it exists only for the life of one `mcp-remote` process. It holds a live credential in
   plain text and must never be copied, backed up or committed.

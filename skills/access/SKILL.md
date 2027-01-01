@@ -11,7 +11,7 @@ Protection has a mode on the publication plus, for `users` mode, credential entr
 ## Modes
 
 ```bash
-heyzine access-setup <id> --mode everyone --password "<shared>" [--type bookshelf]
+printf '%s\n' "<shared>" | heyzine access-setup <id> --mode everyone --password-stdin [--type bookshelf]
 heyzine access-setup <id> --mode users [--text-user "Your email"] [--text-password "Your code"]
 heyzine access-setup <id> --mode disabled        # makes it public again - confirm first
 ```
@@ -21,14 +21,14 @@ Set the mode before adding entries in `users` mode.
 ## Entries
 
 ```bash
-heyzine access-add <id> --access-type user_pass --user "<email>" --password "<pw>"
+printf '%s\n' "<pw>" | heyzine access-add <id> --access-type user_pass --user "<email>" --password-stdin
 heyzine access-add <id> --access-type google --user "<google email>"
-heyzine access-add <id> --access-type pass_only --password "<pw>"
-heyzine access-add <id> --access-type otp --password "<one time pw>"
+printf '%s\n' "<pw>" | heyzine access-add <id> --access-type pass_only --password-stdin
+printf '%s\n' "<one time pw>" | heyzine access-add <id> --access-type otp --password-stdin
 heyzine access-add <id> --access-type email_link --user "<email>"     # Premium
 heyzine access-add <id> --access-type email_code --user "<email>"     # Premium
 heyzine access-add <id> --access-type send_code --user "<email>"      # Premium, emails a code immediately
-heyzine access-remove <id> --user "<email>"          # or --password "<pw>" for password-only entries
+heyzine access-remove <id> --user "<email>"          # or --password-stdin for password-only entries
 ```
 
 Add `--type bookshelf` when the target is a shelf. MCP alternative -
@@ -58,7 +58,9 @@ needs it for distribution. The CLI never echoes passwords in its output.
 A password given with `--password` appears in the process list and in the session
 transcript on disk. Prefer `--password-stdin` and pipe the value in (for example
 `printf '%s\n' "$PW" | heyzine access-add <id> --access-type pass_only --password-stdin`),
-which keeps it out of both.
+which keeps it out of both. A password typed into the `printf` command itself is still in the
+transcript. When that matters, have the user run the whole command themselves in a terminal,
+because a `PW` that they set there does not reach a command that you run.
 
 ## Report
 

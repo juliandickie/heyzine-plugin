@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import path from 'node:path';
 import {
   inventoryPath, normaliseTitle, overlap, matchTitle, parseNamesFile, refreshInventory, loadInventory, resolveFullId, reconcile,
 } from '../lib/inventory.mjs';
@@ -62,7 +63,7 @@ test('refreshInventory fetches details for every flipbook and tolerates a booksh
 
 test('loadInventory returns null when the cache is missing and resolveFullId finds by short id, url or slug', async () => {
   assert.equal(await loadInventory({ dir: '/d', readFile: async () => { const e = new Error('x'); e.code = 'ENOENT'; throw e; } }), null);
-  assert.equal(inventoryPath('/d'), '/d/inventory.json');
+  assert.equal(inventoryPath('/d'), path.join('/d', 'inventory.json'));
   const cache = cacheOf([A, B]);
   assert.deepEqual(resolveFullId('7777777777', cache), { kind: 'flipbook', full: A.id });
   assert.deepEqual(resolveFullId('https://docs.aflip.in/a1b2c3d4e5.html', cache), { kind: 'flipbook', full: B.id });

@@ -42,7 +42,8 @@ decks), a CSV with a `name` column, or one name per line. Titles are normalised
 (case, punctuation, "PDF", "Review PDF", a configured trailing brand suffix, `title_suffixes` in the config file) and matched exact, then by
 token overlap of at least 0.8, then by substring. Each row comes back as `exists`
 (one clear match with id, url and current `idd_to`), `ambiguous` (candidates listed;
-decide by eye and never auto-pick), or `missing` (the create list). A substring-tier
+decide by eye and never auto-pick), or `missing` (the create list). A `missing` row can
+list up to three near misses in `candidates`, so look at those before you create it. A substring-tier
 match is always `ambiguous`, never `exists`, even when it is the only candidate - a
 human decides. Several candidates at any tier are also `ambiguous`. Present the three
 groups with counts. For `exists` rows whose short link still points at a wp-content

@@ -1,10 +1,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
+import path from 'node:path';
 import { main, proxyPath, buildArgv, childEnv, MCP_URL, HEADER_FILE_PREFIX, headerFileName, SECRET_ENV } from '../scripts/run-mcp.mjs';
 
 const PID = 4242;
-const HEADERS = `/data/${headerFileName(PID)}`;
+const HEADERS = path.join('/data', headerFileName(PID));
 
 function fakeSpawn(exitCode = 0) {
   const spawned = [];
@@ -52,7 +53,7 @@ const base = (over = {}) => {
 };
 
 test('proxyPath and buildArgv', () => {
-  assert.equal(proxyPath('/data'), '/data/node_modules/mcp-remote/dist/proxy.js');
+  assert.equal(proxyPath('/data'), path.join('/data', 'node_modules', 'mcp-remote', 'dist', 'proxy.js'));
   assert.equal(MCP_URL, 'https://heyzine.com/mcp');
   assert.equal(HEADER_FILE_PREFIX, 'mcp-remote');
   assert.equal(headerFileName(4242), 'mcp-remote-4242.headers');
@@ -163,11 +164,11 @@ test('the header file name carries the pid, so a second bridge touches only its 
   const theirs = base({ pid: 222 });
   assert.equal(await main(mine.deps), 0);
   assert.equal(await main(theirs.deps), 0);
-  assert.equal(mine.writes[0].p, '/data/mcp-remote-111.headers');
-  assert.equal(theirs.writes[0].p, '/data/mcp-remote-222.headers');
-  for (const call of mine.rms) assert.equal(call.p, '/data/mcp-remote-111.headers');
-  for (const call of theirs.rms) assert.equal(call.p, '/data/mcp-remote-222.headers');
+  assert.equal(mine.writes[0].p, path.join('/data', 'mcp-remote-111.headers'));
+  assert.equal(theirs.writes[0].p, path.join('/data', 'mcp-remote-222.headers'));
+  for (const call of mine.rms) assert.equal(call.p, path.join('/data', 'mcp-remote-111.headers'));
+  for (const call of theirs.rms) assert.equal(call.p, path.join('/data', 'mcp-remote-222.headers'));
   const none = base({ pid: 333, resolve: async () => ({ key: null, source: 'none', configPath: '/cfg' }) });
   assert.equal(await main(none.deps), 0);
-  assert.deepEqual(none.rms.map((r) => r.p), ['/data/mcp-remote-333.headers']);
+  assert.deepEqual(none.rms.map((r) => r.p), [path.join('/data', 'mcp-remote-333.headers')]);
 });
